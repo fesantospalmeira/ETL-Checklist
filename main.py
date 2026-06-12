@@ -6,15 +6,20 @@ from dotenv import load_dotenv
 from sqlalchemy import  text
 from modules.utils import (
     create_connection,
-    return_list_field
+    return_list_field,
+    setup_logger,
+    send_log_to_email
 )
+from datetime import datetime
+from loguru import logger
 import datetime
 import pandas as pd
 load_dotenv()
 
 def main():
+    setup_logger()
+    today = datetime.datetime.now().strftime("%Y-%m-%d")
     #Dimensões
-    
     #Endpoint: Unidades
     units_req = MakeRequisitions('v1/units')
     df_detalhes_unidades = units_req.make_req()
@@ -71,7 +76,7 @@ def main():
         app_check_req = MakeRequisitions('v1/evaluations') 
         df_evaluations  = app_check_req.make_req_with_filter(filter_type,last_sync_datetime)
         if df_evaluations.empty:
-            print('Nada para atualizar em df_evaluations.')
+            logger.info('Nada para atualizar em df_evaluations.')
         else: 
             save_evaluations = DataSave('jappa_fact_applied_checklist',df_evaluations)
             save_evaluations.update_pipeline('evaluationId')
@@ -79,9 +84,11 @@ def main():
         #Endpoint: Respostas
         list_ids = return_list_field(engine,'jappa_fact_applied_checklist','evaluationId','updatedAt',last_sync_datetime)
         if not list_ids:
-            print('Nada para atualizar em df_answers.')
+            logger.info('Nada para atualizar em df_answers.')
         else: 
+            logger.info(f'Quantidade de respostas a serem atualizadas:{len(list_ids)}')
             answers_req = RequisitionsWithList('v3/evaluations',list_ids,'results')
+            
             df_answers = answers_req.make_req_with_id_and_filter(filter_type,last_sync_datetime)
             save_answers = DataSave('jappa_fact_answers',df_answers)
             save_answers.update_pipeline('evaluationId')
@@ -90,7 +97,7 @@ def main():
         action_plan_req = MakeRequisitions('v1/action-plans') 
         df_action_plan  = action_plan_req.make_req_with_filter(filter_type,last_sync_datetime)
         if df_action_plan.empty:
-            print('Nada para atualizar em df_action_plan.')
+            logger.info('Nada para atualizar em df_action_plan.')
         else: 
             save_action_plan = DataSave('jappa_fact_actions_plan',df_action_plan)
             save_action_plan.update_pipeline('actionPlanId')
@@ -99,7 +106,7 @@ def main():
         schedules_req = MakeRequisitions('v1/schedules') 
         df_schedules  = schedules_req.make_req_with_filter(filter_type,last_sync_datetime)
         if df_schedules.empty:
-            print('Nada para atualizar em df_schedules.')
+            logger.info('Nada para atualizar em df_schedules.')
         else: 
             save_schedules = DataSave('jappa_fact_schedules',df_schedules)
             save_schedules.update_pipeline('scheduleId')
@@ -110,8 +117,11 @@ def main():
         save_sync = DataSave('jappa_util_last_sync_datetime',df_sync)
         save_sync.update_pipeline('last_sync_datetime')
     except Exception as e:
-        print(f"❌ Ocorreu um erro ao atualizar tabelas fato': {e}")
+        logger.error(f"❌ Ocorreu um erro ao atualizar tabelas fato': {e}")
         
+
+    caminho_do_log = f"logs/etl_checklist_{today}.log"
+    send_log_to_email(caminho_do_log)
 
 
 if __name__ == '__main__':

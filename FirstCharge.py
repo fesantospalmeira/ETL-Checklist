@@ -5,8 +5,12 @@ import os
 from dotenv import load_dotenv
 from modules.utils import (
     create_connection,
-    return_list_field
+    return_list_field,
+    setup_logger,
+    send_log_to_email
 )
+from datetime import datetime
+from loguru import logger
 import datetime
 import pandas as pd
 
@@ -14,6 +18,8 @@ load_dotenv()
 
 def main():
     #Dimensões
+    setup_logger()
+    today = datetime.datetime.now().strftime("%Y-%m-%d")
     
     #Endpoint: Unidades
     units_req = MakeRequisitions('v1/units')
@@ -69,7 +75,7 @@ def main():
         )
     engine = create_connection(odbc_params)
     list_ids = return_list_field(engine,'jappa_fact_applied_checklist','evaluationId',None,None)
-    
+    logger.info(f'Quantidade de respostas a serem atualizadas:{len(list_ids)}')
     answers_req = RequisitionsWithList('v3/evaluations',list_ids,'results')
     df_answers = answers_req.make_req()
     
@@ -97,6 +103,9 @@ def main():
     save_sync = DataSave('jappa_util_last_sync_datetime',df_sync)
     save_sync.update_pipeline('last_sync_datetime')
     
+    caminho_do_log = f"logs/etl_checklist_{today}.log"
+    send_log_to_email(caminho_do_log)
+
 
 if __name__ == '__main__':
     main()

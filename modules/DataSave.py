@@ -3,6 +3,7 @@ from urllib.parse import quote_plus
 import os
 import pandas as pd
 from dotenv import load_dotenv
+from loguru import logger
 
 load_dotenv()
 
@@ -22,8 +23,7 @@ class DataSave:
     def save_pipeline(self):
         """Método orquestrador: verifica se tem campos aninhados antes de salvar a tabela principal."""
         if any('.' in col for col in self.data.columns):
-            print("\n")
-            print("Campos aninhados detectados. Criando tabelas de-para...")
+            logger.info("Campos aninhados detectados. Criando tabelas de-para...")
             self._process_de_para()
         
         self.create_or_replace_table()
@@ -45,7 +45,7 @@ class DataSave:
             id_col = next((c for c in cols_prefix if c.lower().endswith('.id')), None)
 
             if not id_col:
-                print(f"⚠️ Aviso: Sem ID para o grupo '{prefix}'. Mantendo na tabela principal e trocando '.' por '_'.")
+                logger.warning(f"⚠️ Aviso: Sem ID para o grupo '{prefix}'. Mantendo na tabela principal e trocando '.' por '_'.")
                 
                 rename_dict = {col: col.replace('.', '_') for col in cols_prefix}
                 
@@ -98,15 +98,14 @@ class DataSave:
 
             try:
                 df_final.to_sql(name=table_name, con=self._engine, if_exists="replace", index=False)
-                print(f"Tabela de-para '{table_name}' atualizada! ({len(df_final)} registros totais)")
+                logger.success(f"Tabela de-para '{table_name}' atualizada! ({len(df_final)} registros totais)")
             except Exception as e:
-                print(f"Erro ao tentar salvar a tabela de-para {table_name}: {e}")
+                logger.error(f"Erro ao tentar salvar a tabela de-para {table_name}: {e}")
 
     def create_or_replace_table(self):
         
         try:
             self.data.to_sql(name=self.table, con=self._engine, if_exists="replace", index=False, chunksize=1000)
-            print(f'Sucesso! {len(self.data)} registros inseridos na tabela principal: {self.table}')
-            print("\n")
+            logger.success(f'Sucesso! {len(self.data)} registros inseridos na tabela principal: {self.table}')
         except Exception as e:
-            print(f'Erro ao tentar salvar dados de {self.table}: {e}')
+            logger.error(f'Erro ao tentar salvar dados de {self.table}: {e}')

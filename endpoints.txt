@@ -1,0 +1,29 @@
+
+1 Unidades / lojas -> units ok
+
+2 Checklists aplicados / avaliações -> applied checklists / evaluations / inspections
+
+3 Respostas por item/pergunta -> answers / checklist answers / evaluation answers
+
+4 Modelos de checklist ->  checklists ok / forms / templates
+
+
+5 Itens / perguntas items -> questions
+
+6 Usuários / aplicadores->  users
+
+
+7 Planos de ação / não conformidades -> action plans
+
+8 Agendamentos -> schedules
+
+
+dim - Unidades -> units
+dim - usuarios -> users
+dim checklists -> checklists
+dim items -> items
+
+fact checklist aplicado
+fact respostas 
+fact plano de ação
+fact agendamentos

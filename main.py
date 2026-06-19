@@ -89,7 +89,7 @@ def main():
             logger.info(f'Quantidade de respostas a serem atualizadas:{len(list_ids)}')
             answers_req = RequisitionsWithList('v3/evaluations',list_ids,'results')
             
-            df_answers = answers_req.make_req_with_id_and_filter(filter_type,last_sync_datetime)
+            df_answers = answers_req.make_req_with_id()
             save_answers = DataSave('jappa_fact_answers',df_answers)
             save_answers.update_pipeline('evaluationId')
         

@@ -4,6 +4,7 @@ import os
 import pandas as pd
 from dotenv import load_dotenv
 from loguru import logger
+from sqlalchemy import text, inspect
 
 load_dotenv()
 
@@ -79,28 +80,57 @@ class DataSave:
             self.data.rename(columns={id_col: f"{prefix}_id"}, inplace=True)
             
     def _upsert_table(self, table_name: str, df_new: pd.DataFrame, key_column: str):
-            """Realiza o Upsert preservando dados antigos caso os novos venham vazios (NULL/NaN)."""
-            
+        """Realiza o Upsert preservando dados antigos caso os novos venham vazios (NULL/NaN)."""
+        
+        df_new = df_new.drop_duplicates(subset=[key_column], keep='last').copy()
+        
+        new_ids = df_new[key_column].dropna().unique().tolist()
+
+        if not new_ids:
+            logger.info(f"Nenhum dado novo para a tabela {table_name}.")
+            return
+
+        inspector = inspect(self._engine)
+        if not inspector.has_table(table_name):
+            logger.info(f"Tabela {table_name} não existe. Criando e inserindo dados iniciais...")
             try:
-            
-                df_existing = pd.read_sql(f"SELECT * FROM {table_name}", con=self._engine)
+                df_new.to_sql(name=table_name, con=self._engine, if_exists="append", index=False, chunksize=1000)
+                logger.success(f"Tabela '{table_name}' criada com sucesso!")
+            except Exception as ex:
+                logger.error(f"Falha crítica ao criar/salvar a tabela {table_name}: {ex}")
+            return
+
+        is_string = isinstance(new_ids[0], str)
+
+        try:
+            lote_tamanho = 1000
+            for i in range(0, len(new_ids), lote_tamanho):
+                lote_ids = new_ids[i : i + lote_tamanho]
                 
+                if is_string:
+                    ids_formatados = ",".join([f"'{str(x)}'" for x in lote_ids])
+                else:
+                    ids_formatados = ",".join([str(x) for x in lote_ids])
+                
+                query = f"SELECT * FROM {table_name} WHERE {key_column} IN ({ids_formatados})"
+                df_existing = pd.read_sql(query, con=self._engine)
+                
+                df_lote_new = df_new[df_new[key_column].isin(lote_ids)].copy()
                 
                 df_existing.set_index(key_column, inplace=True)
-                df_new_indexed = df_new.set_index(key_column)
+                df_lote_new.set_index(key_column, inplace=True)
+                df_final = df_lote_new.combine_first(df_existing).reset_index()
                 
-                df_final = df_new_indexed.combine_first(df_existing)
-                
-                df_final.reset_index(inplace=True)
-                
-            except Exception:
-                df_final = df_new
-
-            try:
-                df_final.to_sql(name=table_name, con=self._engine, if_exists="replace", index=False)
-                logger.success(f"Tabela de-para '{table_name}' atualizada! ({len(df_final)} registros totais)")
-            except Exception as e:
-                logger.error(f"Erro ao tentar salvar a tabela de-para {table_name}: {e}")
+                with self._engine.begin() as conn:
+                    result = conn.execute(text(f"DELETE FROM {table_name} WHERE {key_column} IN ({ids_formatados})"))
+                    linhas_apagadas = result.rowcount
+                    logger.info(f"{linhas_apagadas} linhas antigas foram apagadas (Lote atual).")
+                    df_final.to_sql(name=table_name, con=conn, if_exists="append", index=False)
+                    
+            logger.success(f"Tabela de-para '{table_name}' atualizada com sucesso! ({len(df_new)} registros processados)")
+            
+        except Exception as e:
+            logger.error(f"Falha ao realizar upsert na tabela {table_name}. Transação revertida para o lote com erro: {e}")
 
     def create_or_replace_table(self):
         
@@ -109,3 +139,5 @@ class DataSave:
             logger.success(f'Sucesso! {len(self.data)} registros inseridos na tabela principal: {self.table}')
         except Exception as e:
             logger.error(f'Erro ao tentar salvar dados de {self.table}: {e}')
+
+            

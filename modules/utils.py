@@ -78,6 +78,8 @@ def return_list_field(engine: any, table_name: str, field_name: str,filter_field
         query = text(f"SELECT DISTINCT {field_name} FROM {table_name} WHERE CAST({filter_field} AS DATE) >= '{data_formatada}'")
     else:
         query = text(f"SELECT DISTINCT {field_name} FROM {table_name}")
+    
+    print(query)
     try:
         with engine.connect() as connection:
             resultados = connection.scalars(query).all()
@@ -88,9 +90,16 @@ def return_list_field(engine: any, table_name: str, field_name: str,filter_field
         return []
         
 def setup_logger():
-    logger.remove() 
+    """Configura o Loguru para exportar os logs para um arquivo e para o console."""
+    logger.remove()
+
+    diretorio_atual = os.path.dirname(os.path.abspath(__file__))
+    diretorio_raiz = os.path.dirname(diretorio_atual)
+    caminho_log = os.path.join(diretorio_raiz, "logs", "etl_checklist_{time:YYYY-MM-DD}.log")
+    
     logger.add(sys.stderr, format="<green>{time:YYYY-MM-DD HH:mm:ss}</green> | <level>{level: <8}</level> | <cyan>{module}</cyan>:<cyan>{line}</cyan> - <level>{message}</level>")
-    logger.add("logs/etl_checklist_{time:YYYY-MM-DD}.log", rotation="10 MB", retention="30 days", level="INFO")
+    logger.add(caminho_log, rotation="10 MB", retention="30 days", level="INFO")
+    
     
     
 def count_errors_and_warnings(log_file: str) -> tuple[int, int]:

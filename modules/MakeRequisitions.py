@@ -74,9 +74,11 @@ class MakeRequisitions:
             
             result = response.json()
             
-            if not result:
+            data = result['data']
+            
+            if not data:
                 logger.warning(f"⚠️ Estrutura inesperada ou sem dados para o id {id}. Retornando json vazio..")
-            return result
+            return data
         
             
         except ChecklistFacilAPIError as erro:
@@ -264,13 +266,13 @@ class RequisitionsWithList(MakeRequisitions):
             
         return df_req
     
-    def make_req_with_id_and_filter(self,filter_type:str ,last_sync_datetime:str):
+    def make_req_with_id(self):
         df_list = []
         
         for item_id in self.list_ids:
             try:
                 logger.info(f"Iniciando requisição de resultado para o id {item_id}.")
-                data_json = super()._make_req_with_filter_and_id(filter_type,last_sync_datetime,item_id,self.sufix_endpoint)
+                data_json = super().make_req_with_id(item_id,self.sufix_endpoint)
                 
                 if data_json:
                     if isinstance(data_json,list):
